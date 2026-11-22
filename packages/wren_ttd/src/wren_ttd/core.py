@@ -1277,6 +1277,16 @@ class TTD[DType: np.floating](NDArrayOperatorsMixin, Sequence["TTD[DType]" | DTy
         return ops.add(-self, other)
 
     @override
+    def __truediv__(self, other: TTD[DType] | Scalar) -> TTD[DType]:
+        """Divide this TTD by a scalar, element-wise."""
+        return ops.divide(self, other)
+
+    @override
+    def __rtruediv__(self, other: TTD[DType] | Scalar) -> TTD[DType]:
+        """Divide a scalar by this TTD, element-wise."""
+        return ops.divide(other, self)
+
+    @override
     def __mul__(self, other: TTD[DType] | Scalar) -> TTD[DType]:
         """
         Multiply this TTD by a TTD or scalar, element-wise.

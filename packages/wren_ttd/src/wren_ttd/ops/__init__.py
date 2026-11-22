@@ -1,5 +1,7 @@
+from .absolute import absolute
 from .add import add
 from .diff import diff
+from .divide import divide
 from .expand_dims import expand_dims
 from .flip import flip
 from .frobenius_norm import frobenius_norm
@@ -13,7 +15,10 @@ from .moveaxis import moveaxis
 from .multiply import multiply
 from .neg import neg
 from .pad import pad
+from .positive import positive
+from .power import power
 from .roll import roll
+from .rounding import round_
 from .squeeze import squeeze
 from .stack import stack
 from .subtract import subtract
@@ -22,8 +27,10 @@ from .tensordot import tensordot
 from .transpose import transpose
 
 __all__ = [
+    "absolute",
     "add",
     "diff",
+    "divide",
     "expand_dims",
     "flip",
     "frobenius_norm",
@@ -38,7 +45,10 @@ __all__ = [
     "neg",
     "ones_like",
     "pad",
+    "positive",
+    "power",
     "roll",
+    "round_",
     "squeeze",
     "stack",
     "subtract",

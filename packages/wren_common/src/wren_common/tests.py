@@ -95,7 +95,7 @@ TEST_SHAPES: list[tuple[int, ...]] = [
 ]
 
 SMALL_TEST_SCALARS: tuple[float, ...] = (1, -1, math.pi)
-EDGE_TEST_SCALARS: tuple[float, ...] = (0, 1e30, -1e30)
+EDGE_TEST_SCALARS: tuple[float, ...] = (0.0, 1e30, -1e30)
 
 
 def tensor_interior[DType: np.number](
