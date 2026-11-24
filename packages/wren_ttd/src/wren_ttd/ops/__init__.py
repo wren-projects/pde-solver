@@ -2,6 +2,7 @@ from .add import add
 from .diff import diff
 from .expand_dims import expand_dims
 from .flip import flip
+from .asarray import asarray
 from .frobenius_norm import frobenius_norm
 from .get_item import get_item
 from .gradient import gradient
@@ -26,6 +27,7 @@ __all__ = [
     "diff",
     "expand_dims",
     "flip",
+    "asarray",
     "frobenius_norm",
     "full_like",
     "get_item",
