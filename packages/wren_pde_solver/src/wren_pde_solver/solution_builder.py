@@ -481,7 +481,7 @@ class SolutionBuilder[
             The PDE state at ``target_time``.
 
         """
-        # this is a translation layer between two parts which use iIncompatible typing
+        # this is a translation layer between two parts which use incompatible typing
         # therefore we have to force conversions
         return cast(
             T,
