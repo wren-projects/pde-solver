@@ -1,5 +1,4 @@
 # ruff: noqa: PLC0415
-# The API mirrors that of numpy.full_like, which fails those lints
 from __future__ import annotations
 
 from collections.abc import Sequence
