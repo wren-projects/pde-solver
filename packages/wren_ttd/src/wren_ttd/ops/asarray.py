@@ -1,8 +1,9 @@
-# ruff: noqa: PLC0415
+# ruff: noqa: ARG001, PLC0415
+
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import numpy as np
 from wren_common.types import NDArray
@@ -10,49 +11,87 @@ from wren_common.types import NDArray
 from wren_ttd._numpy_api import implements_function
 
 if TYPE_CHECKING:
+    from wren_ttd import TTDType
     from wren_ttd.core import TTD
-    from wren_ttd.types import TTDType
+
+
+type _Order = Literal["C", "F", "A", "K"] | None
+
+
+@overload
+def asarray[DType: np.floating](
+    a: TTD[Any] | NDArray[Any] | Sequence[Any],
+    dtype: TTDType[DType],
+    order: _Order = None,
+    *,
+    device: Literal["cpu"] | None = None,
+    copy: bool | None = None,
+) -> TTD[DType]: ...
+
+
+@overload
+def asarray[DType: np.floating](
+    a: TTD[DType] | NDArray[DType] | Sequence[DType],
+    dtype: None = None,
+    order: _Order = None,
+    *,
+    device: Literal["cpu"] | None = None,
+    copy: bool | None = None,
+) -> TTD[DType]: ...
 
 
 @implements_function("asarray")
 def asarray[DType: np.floating](
-    data: TTD[DType] | NDArray[DType] | Sequence[Any],
-    *,
+    a: TTD[Any] | NDArray[Any] | Sequence[Any],
     dtype: TTDType[DType] | None = None,
+    order: _Order = None,
+    *,
+    device: Literal["cpu"] | None = None,
+    copy: bool | None = None,
 ) -> TTD[DType]:
     """
     Convert the input to a Tensor Train Decomposition (TTD).
 
-    Implements ``numpy.asarray`` dispatch via ``__array_function__`` when
-    ``like=`` is passed with a ``TTD`` instance.
-
     Parameters
     ----------
-    data : array_like
-        Input data in any form that can be converted to an array, such as
-        lists, tuples, ``numpy.ndarray``, or an existing ``TTD``.
+    a : array_like
+        Input data, in any form that can be converted to an array.  This
+        includes lists, lists of tuples, tuples, tuples of tuples, tuples
+        of lists, ndarrays, and TTDs.
     dtype : data-type, optional
-        Target data-type. If ``None``, the data-type is inferred from `a`.
+        By default, the data-type is inferred from the input data.
     order : {'C', 'F', 'A', 'K'}, optional
-        Memory layout forwarded to ``numpy.asarray`` prior to TTD
-        decomposition.
-    **kwargs : Any, optional
-        Additional keyword arguments forwarded to ``numpy.asarray`` (such as
-        ``copy`` or ``device`` in NumPy 2.0+).
+        Memory layout. Defaults to ``None``.
+        Note order is ignored as TTD has only a single memory layout.
+    device : str, optional
+        The device on which to place the created TTD. Default: ``None``.
+        For Array-API interoperability only, so must be ``"cpu"`` if passed.
+    copy : bool, optional
+        If ``True``, then the object is copied. If ``None`` then the object
+        is copied only if needed, then if ``__array__`` returns a copy, if obj
+        is a nested sequence, or if a copy is needed to satisfy any of
+        the other requirements (``dtype``, ``order``, etc.). For ``False`` it
+        raises a ``ValueError`` if a copy cannot be avoided.
+        Default: ``None``.
 
     Returns
     -------
     out : TTD
-        Tensor Train representation of `a`. Returns `a` without copying if it
-        is already a ``TTD`` with a matching `dtype` and ``copy`` is not
-        requested.
+        TTD interpretation of `a`.  No copy is performed if the input
+        is already a TTD with matching dtype.
 
-    See Also
-    --------
-    numpy.asarray : Standard NumPy array conversion function.
-    TTD.from_dense : Construct a ``TTD`` from a dense ``numpy.ndarray``.
 
     """
     from wren_ttd.core import TTD
 
-    return TTD(data, dtype=dtype)
+    if device not in {"None", "cpu"}:
+        raise ValueError("Unsupported device!")
+    # no copy is needed
+    if isinstance(a, TTD):
+        ttd: TTD[Any] = cast(TTD[Any], a)
+        if (ttd.dtype == dtype or dtype is None) and copy is not True:
+            return ttd
+    if copy is False:
+        raise ValueError("Copy required!")
+
+    return TTD(a, dtype=dtype)
