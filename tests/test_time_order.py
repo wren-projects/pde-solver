@@ -1,4 +1,7 @@
+from typing import Any
+
 import numpy as np
+from wren_common.types import NDArray
 from wren_pde_solver import boundary, partial_differential_equations
 from wren_pde_solver.solution_builder import EMPTY_SOLUTION_BUILDER
 from wren_pde_solver.solvers.finite_differences import FiniteDifferences
@@ -8,13 +11,13 @@ from pde.compare.order import compute_time_order
 
 
 def test_time_order_returns_something() -> None:
-    """Test spacial order returns something that remotly makes sense."""
+    """Test spacial order returns something that remotely makes sense."""
 
-    def fce(x, y):  # pyright: ignore[reportUnknownParameterType, reportMissingParameterType]  # noqa: ANN001, ANN202
-        return np.e ** (-(x**2 + y**2))  # pyright: ignore[reportUnknownVariableType]
+    def fun(x: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
+        return np.e ** (-(x**2 + y**2))
 
     X_grid, Y_grid = np.meshgrid(np.linspace(-3, 3, 121), np.linspace(-3, 3, 121))
-    IC = fce(X_grid, Y_grid)
+    IC = fun(X_grid, Y_grid)
     solver = (
         EMPTY_SOLUTION_BUILDER.with_spatial_step(np.array([0.1, 0.1]))
         .with_pde(
@@ -33,13 +36,13 @@ def test_time_order_returns_something() -> None:
 
 
 def test_time_order_with_ttd_returns_something() -> None:
-    """Test spacial order returns something that remotly makes sense."""
+    """Test time order returns something that remotely makes sense."""
 
-    def fce(x, y):  # pyright: ignore[reportUnknownParameterType, reportMissingParameterType]  # noqa: ANN001, ANN202
-        return np.e ** (-(x**2 + y**2))  # pyright: ignore[reportUnknownVariableType]
+    def fun(x: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
+        return np.e ** (-(x**2 + y**2))
 
     X_grid, Y_grid = np.meshgrid(np.linspace(-3, 3, 121), np.linspace(-3, 3, 121))
-    IC = TTD(fce(X_grid, Y_grid))
+    IC = TTD(fun(X_grid, Y_grid))
 
     solver = (
         EMPTY_SOLUTION_BUILDER.with_spatial_step(np.array([0.1, 0.1]))
