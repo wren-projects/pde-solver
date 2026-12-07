@@ -8,7 +8,7 @@ from pde.compare import compute_spacial_order
 
 
 def test_spacial_order_returns_something() -> None:
-    """Test spacial order returns something that remotly makes sense."""
+    """Test spatial order returns something that remotely makes sense."""
 
     def fce(x, y):  # pyright: ignore[reportUnknownParameterType, reportMissingParameterType]  # noqa: ANN001, ANN202
         return np.e ** (-(x**2 + y**2))  # pyright: ignore[reportUnknownVariableType]
