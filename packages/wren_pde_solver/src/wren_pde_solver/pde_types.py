@@ -8,7 +8,7 @@ DType = np.float64
 
 type NDArray = npt.NDArray[DType]
 
-type NDArray_like = NDArrayOperatorsMixin | NDArray
+type NDArrayLike = NDArrayOperatorsMixin | NDArray
 
 type Scalar = DType
 type Vector = np.ndarray[tuple[int], np.dtype[DType]]

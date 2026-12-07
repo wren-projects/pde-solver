@@ -23,7 +23,7 @@ from typing import Any, cast, final, overload
 from wren_pde_solver.abc.boundary import BoundaryCondition
 from wren_pde_solver.abc.pde import PDE
 from wren_pde_solver.abc.solver import Solver
-from wren_pde_solver.pde_types import DType, NDArray, NDArray_like, Vector
+from wren_pde_solver.pde_types import DType, NDArray, NDArrayLike, Vector
 
 
 @final
@@ -82,7 +82,7 @@ TARGET_TIME_UNSET = TargetTimeUnset()
 class SolutionBuilder[
     PdeT: PDE | PdeUnset = PdeUnset,
     SolverT: Solver[Any] | SolverUnset = SolverUnset,
-    InitialConditionT: NDArray_like | InitialConditionUnset = InitialConditionUnset,
+    InitialConditionT: NDArrayLike | InitialConditionUnset = InitialConditionUnset,
     SpatialStepT: Vector | SpatialStepUnset = SpatialStepUnset,
     BoundaryConditionT: BoundaryCondition | BoundaryConditionUnset = (
         BoundaryConditionUnset
@@ -292,7 +292,7 @@ class SolutionBuilder[
             self.target_time,
         )
 
-    def with_initial_condition[T: NDArray_like](
+    def with_initial_condition[T: NDArrayLike](
         self, initial_condition: T, /
     ) -> SolutionBuilder[
         PdeT,
@@ -467,7 +467,7 @@ class SolutionBuilder[
             target_time,
         )
 
-    def compute[P: PDE, T: NDArray_like](self: CompleteSolutionBuilder[P, T]) -> T:
+    def compute[P: PDE, T: NDArrayLike](self: CompleteSolutionBuilder[P, T]) -> T:
         """
         Run the solver on the collected inputs.
 
@@ -500,7 +500,7 @@ class SolutionBuilder[
 
 
 """A builder with all fields set and a PDE compatible with its solver."""
-type CompleteSolutionBuilder[P: PDE, T: NDArray_like] = SolutionBuilder[
+type CompleteSolutionBuilder[P: PDE, T: NDArrayLike] = SolutionBuilder[
     P, Solver[P], T, Vector, BoundaryCondition, DType, DType
 ]
 
