@@ -90,10 +90,10 @@ def compute_time_order[T: PDE, S: NDArray[DType] | TTD[DType]](
 
     Notes
     -----
-    Let f(dx) be a method with time step dt. Let g be the true solution.
-    e(dt) = g - f(dt) is called the error of the method (as a function of spacial step).
+Let f(dt) be a method with time step dt. Let g be the true solution.
+    e(dt) = g - f(dt) is called the error of the method (as a function of time step).
     For many methods, e behaves like a polynom of dt. We call the order of this polynom
-    the spacial order of f.
+    the time order of f.
 
     """
     # We now need to gather the different computations at the same points
