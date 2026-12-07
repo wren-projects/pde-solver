@@ -84,7 +84,7 @@ def asarray[DType: np.floating](
     """
     from wren_ttd.core import TTD
 
-    if device not in {"None", "cpu"}:
+    if device not in {None, "cpu"}:
         raise ValueError("Unsupported device!")
     # no copy is needed
     if isinstance(a, TTD):
