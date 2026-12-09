@@ -1,4 +1,5 @@
 from .add import add
+from .asarray import asarray
 from .diff import diff
 from .expand_dims import expand_dims
 from .flip import flip
@@ -23,6 +24,7 @@ from .transpose import transpose
 
 __all__ = [
     "add",
+    "asarray",
     "diff",
     "expand_dims",
     "flip",
