@@ -483,20 +483,15 @@ class SolutionBuilder[
         """
         # this is a translation layer between two parts which use incompatible typing
         # therefore we have to force conversions
-        return cast(
-            T,
-            cast(
-                object,
-                self.solver(
-                    self.pde,
-                    cast(NDArray, cast(object, self.initial_condition)),
-                    self.spatial_step,
-                    self.boundary_condition,
-                    self.time_step,
-                    self.target_time,
-                ),
-            ),
+        solution = self.solver(
+            self.pde,
+            cast(NDArray, self.initial_condition),
+            self.spatial_step,
+            self.boundary_condition,
+            self.time_step,
+            self.target_time,
         )
+        return cast(T, solution)
 
 
 """A builder with all fields set and a PDE compatible with its solver."""
