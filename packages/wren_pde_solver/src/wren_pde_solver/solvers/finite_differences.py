@@ -13,6 +13,29 @@ from wren_pde_solver.pde_types import DType, NDArray, Vector
 class FiniteDifferences(Solver[HomogeneousVectorAdvectionMatrixDiffusionPDE]):
     """Solver using the Finite Differences method."""
 
+    def _compute_rhs(
+        self,
+        pde: HomogeneousVectorAdvectionMatrixDiffusionPDE,
+        state: NDArray,
+        spacial_step: Vector,
+    ) -> NDArray:
+        """Return the discretized time derivative du/dt for the current state."""
+        advection = np.asarray(pde.vector_advection, like=state)
+        diffusion = np.asarray(pde.matrix_diffusion, like=state)
+
+        # The PDE is uₜ + ∇⋅(𝐚 ⋅ u) + ∇⋅(𝐁 ⋅ ∇u) = 0.
+        # α = ∇⋅(𝐚 ⋅ u), using centered finite differences.
+        advection_flux = np.tensordot(advection, state, axes=0)
+        advection_term = divergence(advection_flux, spacial_step)
+
+        # β = ∇⋅(𝐁 ⋅ ∇u), also using centered finite differences.
+        state_gradient = gradient(state, spacial_step)
+        diffusion_flux = dot_product(diffusion, state_gradient)
+        diffusion_term = divergence(diffusion_flux, spacial_step)
+
+        # Rearranging the PDE gives du/dt = -(α + β).
+        return -(advection_term + diffusion_term)
+
     @override
     def _compute_time_step(
         self,
@@ -21,24 +44,8 @@ class FiniteDifferences(Solver[HomogeneousVectorAdvectionMatrixDiffusionPDE]):
         spacial_step: Vector,
         time_step: DType,
     ) -> NDArray:
-        # the PDE is in the format:
-        #   uₜ + ∇⋅(𝐚 ⋅ u) + ∇⋅(𝐁 ⋅ ∇u) = f = 0
-        # which means that
-        #   uₜ = -(∇⋅(𝐚 ⋅ u) + ∇⋅(𝐁 ⋅ ∇u))
-
+        # Round tensor-train states before applying solver operations.
         _ = state.round()
 
-        advection = np.asarray(pde.vector_advection, like=state)
-        diffusion = np.asarray(pde.matrix_diffusion, like=state)
-
-        # α = ∇⋅(𝐚 ⋅ u)
-        advection_flux = np.tensordot(advection, state, axes=0)
-        advection_term = divergence(advection_flux, spacial_step)
-
-        # β = ∇⋅(𝐁 ⋅ ∇u)
-        state_gradient = gradient(state, spacial_step)
-        diffusion_flux = dot_product(diffusion, state_gradient)
-        diffusion_term = divergence(diffusion_flux, spacial_step)
-
-        # uₜ = -(α + β) * Δt
-        return -(advection_term + diffusion_term) * time_step
+        # Forward Euler increment: Δu = (du/dt) * Δt.
+        return self._compute_rhs(pde, state, spacial_step) * time_step

@@ -6,11 +6,15 @@ from wren_pde_solver.boundary import ConstantDirichletBoundaryCondition
 from wren_pde_solver.pde import HomogeneousNoAdvectionScalarDiffusionPDE
 from wren_pde_solver.pde_types import DType, NDArray, Vector
 from wren_pde_solver.solution_builder import EMPTY_SOLUTION_BUILDER
+from wren_pde_solver.solvers.cir import CIR
 from wren_pde_solver.solvers.finite_differences import FiniteDifferences
+from wren_pde_solver.solvers.runge_kutta import RungeKutta4
 
 
 @pytest.mark.usefixtures("seeded_default_rng")
-def test_builder_runs_and_returns_the_same_running_a_solver_directly_would() -> None:
+def test_builder_runs_and_returns_the_same_running_a_solver_directly_would(
+    solver: FiniteDifferences | CIR | RungeKutta4,
+) -> None:
     """Tests solver builder."""
     BC: BoundaryCondition = ConstantDirichletBoundaryCondition(0)
     IC: NDArray = np.random.default_rng().random(size=(20, 20, 18))
@@ -23,17 +27,17 @@ def test_builder_runs_and_returns_the_same_running_a_solver_directly_would() -> 
         EMPTY_SOLUTION_BUILDER.with_boundary_condition(BC)
         .with_initial_condition(IC)
         .with_pde(PD)
-        .with_solver(FiniteDifferences())
+        .with_solver(solver)
         .with_spatial_step(dS)
         .with_time_step(dT)
         .with_target_time(TT)
         .compute(),
-        FiniteDifferences()(PD, IC, dS, BC, dT, TT),
+        solver(PD, IC, dS, BC, dT, TT),
     )
 
 
 @pytest.mark.usefixtures("seeded_default_rng")
-def test_builder_getters_work() -> None:
+def test_builder_getters_work(solver: FiniteDifferences | CIR | RungeKutta4) -> None:
     """Tests solver builder getters."""
     BC: BoundaryCondition = ConstantDirichletBoundaryCondition(0)
     IC: NDArray = np.random.default_rng().random(size=(20, 20, 18))
@@ -41,7 +45,6 @@ def test_builder_getters_work() -> None:
     dS: Vector = np.array([1, 1, 2])
     dT: DType = DType(0.1)
     TT: DType = DType(1)
-    solver = FiniteDifferences()
     assert EMPTY_SOLUTION_BUILDER.with_pde(PD).pde is PD
     assert EMPTY_SOLUTION_BUILDER.with_solver(solver).solver is solver
     assert EMPTY_SOLUTION_BUILDER.with_boundary_condition(BC).boundary_condition is BC
