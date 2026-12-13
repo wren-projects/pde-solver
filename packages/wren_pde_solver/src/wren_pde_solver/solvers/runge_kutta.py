@@ -47,8 +47,9 @@ class RungeKutta4(Solver[HomogeneousVectorAdvectionMatrixDiffusionPDE]):
 
         # Each k is an RHS (du/dt) evaluation at an RK4 stage state.
         k1 = self._compute_rhs(pde, state, spacial_step)
-        k2 = self._compute_rhs(pde, state + k1 * (0.5 * time_step), spacial_step)
-        k3 = self._compute_rhs(pde, state + k2 * (0.5 * time_step), spacial_step)
+        half_step = time_step / 2.0
+        k2 = self._compute_rhs(pde, state + k1 * half_step, spacial_step)
+        k3 = self._compute_rhs(pde, state + k2 * half_step, spacial_step)
         k4 = self._compute_rhs(pde, state + k3 * time_step, spacial_step)
 
         # Combine the stage derivatives to get the state increment Δu.
