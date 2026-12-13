@@ -20,13 +20,16 @@ class RungeKutta4(Solver[HomogeneousVectorAdvectionMatrixDiffusionPDE]):
         spacial_step: Vector,
     ) -> NDArray:
         """Return the discretized time derivative du/dt at the given state."""
+        advection = np.asarray(pde.vector_advection, like=state)
+        diffusion = np.asarray(pde.matrix_diffusion, like=state)
+
         # α = ∇⋅(𝐚 ⋅ u)
-        advection_flux = np.tensordot(pde.vector_advection, state, axes=0)
+        advection_flux = np.tensordot(advection, state, axes=0)
         advection_term = divergence(advection_flux, spacial_step)
 
         # β = ∇⋅(𝐁 ⋅ ∇u)
         state_gradient = gradient(state, spacial_step)
-        diffusion_flux = dot_product(pde.matrix_diffusion, state_gradient)
+        diffusion_flux = dot_product(diffusion, state_gradient)
         diffusion_term = divergence(diffusion_flux, spacial_step)
 
         return -(advection_term + diffusion_term)

@@ -47,14 +47,15 @@ class CIR(Solver[HomogeneousVectorAdvectionMatrixDiffusionPDE]):
         spacial_step: Vector,
     ) -> NDArray:
         """Return du/dt using upwind advection and centered diffusion."""
+        advection = np.asarray(pde.vector_advection, like=state)
+        diffusion = np.asarray(pde.matrix_diffusion, like=state)
+
         # α = ∇⋅(𝐚 ⋅ u) via upwind scheme
-        advection_term = self._upwind_advection(
-            state, pde.vector_advection, spacial_step
-        )
+        advection_term = self._upwind_advection(state, advection, spacial_step)
 
         # β = ∇⋅(𝐁 ⋅ ∇u)
         state_gradient = gradient(state, spacial_step)
-        diffusion_flux = dot_product(pde.matrix_diffusion, state_gradient)
+        diffusion_flux = dot_product(diffusion, state_gradient)
         diffusion_term = divergence(diffusion_flux, spacial_step)
 
         return -(advection_term + diffusion_term)
