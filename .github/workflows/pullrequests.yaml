@@ -9,7 +9,7 @@ jobs:
     name: Lint the code
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-env
       - run: just lint
 
@@ -17,7 +17,7 @@ jobs:
     name: Check typing
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-env
       - run: just typecheck
 
@@ -25,7 +25,7 @@ jobs:
     name: Check coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-env
       - name: Run tests and check coverage
         run: |
@@ -36,7 +36,7 @@ jobs:
     name: Ensure pde.py were not manually altered
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-env
 
       - run: just generate-pdes
