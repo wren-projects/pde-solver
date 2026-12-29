@@ -3,7 +3,7 @@
 %-------------------------
 % Packages
 %-------------------------
-\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage{microtype}
 
@@ -100,7 +100,7 @@
 \section{Motivation}
 %==================================================
 
-High--dimensional problems naturally lead to tensors, i.e.,
+High-dimensional problems naturally lead to tensors, i.e.,
 multidimensional arrays of numbers.
 
 If a function
@@ -118,8 +118,8 @@ Storing such a full tensor requires
   n_1 n_2 \cdots n_d
 \]
 numbers, which grows exponentially in $d$. This phenomenon is known as the
-\textbf{curse of dimensionality} \cite{Oseledets2009TreeTucker,Oseledets2011TT}.
-Low--rank tensor formats aim to overcome this exponential growth.
+\textbf{curse of dimensionality}~\cite{Oseledets2009TreeTucker,Oseledets2011TT}.
+Low-rank tensor formats aim to overcome this exponential growth.
 
 %==================================================
 \section{Tensor Definition}
@@ -130,7 +130,7 @@ Low--rank tensor formats aim to overcome this exponential growth.
   \[
     A \in \mathbb{R}^{n_1 \times n_2 \times \cdots \times n_d},
   \]
-  whose entries use NumPy's zero-based indexing:
+  for whose entries we use zero-based indexing (to match NumPy):
   \[
     A(i_1,\dots,i_d), \quad 0 \le i_k \le n_k - 1,\quad k=1,\dots,d.
   \]
@@ -178,7 +178,7 @@ and truncating small singular values yields the best low-rank approximation in
 the Frobenius norm.
 
 TT decomposition is built from successive low-rank approximations of unfolding
-matrices \cite{Oseledets2011TT}.
+matrices~\cite{Oseledets2011TT}.
 
 \paragraph{Representation in code.}
 
@@ -249,7 +249,7 @@ Instead of storing the full tensor, we store small 3D tensors called
 \textbf{cores}. Each core connects only to its neighbors, forming a chain (a
 ``train''). Instead of storing all $n^d$ elements, only approximately
 $\mathcal{O}(d n r^2)$ numbers are required when ranks $r_k$ are
-moderate \cite{Oseledets2011TT}. For a particular entry, the physical index
+moderate~\cite{Oseledets2011TT}. For a particular entry, the physical index
 $i_k$ selects the matrix slice $G_k(i_k)$ from each core; multiplying these
 slices gives the scalar $A(i_1,\dots,i_d)$.
 
@@ -328,21 +328,14 @@ G_d(i_d)_{\alpha_{d-1},0},
 \end{definition}
 
 \paragraph{Explanation (informal).}
-Standard TT cores may contain both positive and negative values \cite{tang2026density}.
+Standard TT cores may contain both positive and negative values~\cite{tang2026density}.
 This can be unsuitable for quantities such as probability densities, absolute
 temperature, or chemical concentrations, which are non-negative in their
-intended applications \cite{bhattarai2020distributed}.
+intended applications~\cite{bhattarai2020distributed}.
 
 NTTD requires every core entry to be non-negative. Since each tensor entry is
 formed by sums and products of core entries, the represented tensor is also
 non-negative.
-
-\begin{remark}[Experimental status]
-NTTD and its decomposition and rounding methods are experimental and under
-development on the \code{nnttd} branch. The PDE solvers described later use
-standard signed TT tensors; they do not currently guarantee non-negativity
-during time-stepping.
-\end{remark}
 
 %==================================================
 \section{Basic Operations in TT format}
@@ -383,8 +376,7 @@ The TT-SVD algorithm constructs matrix-valued functions
 \[
   G_k : \{0,\dots,n_k-1\} \to \mathbb{R}^{r_{k-1}\times r_k}
 \]
-by sequential low-rank approximation of unfolding matrices
-\cite{Oseledets2011TT} as described in \cref{alg:ttsvd}.
+by sequential low-rank approximation of unfolding matrices~\cite{Oseledets2011TT} as described in \cref{alg:ttsvd}.
 
 \begin{algorithm}[ht]
   \caption{TT-SVD in matrix-valued function notation}
@@ -447,14 +439,19 @@ by sequential low-rank approximation of unfolding matrices
   \]
   so that the final TT approximation satisfies $\|A-\widehat{A}\|_F
   \le \varepsilon\|A\|_F$
-  (see the TT-SVD error bound in \cite{Oseledets2011TT}).
+  (see the TT-SVD error bound in~\cite{Oseledets2011TT}).
 \end{remark}
 
 \paragraph{Explanation (informal).}
-At each step, TT-SVD unfolds the current remainder to separate the next mode
-from the modes still to process. A truncated SVD turns the left singular
-vectors into the next core and passes the residual factor to the following
-step.
+At step $k$, the current remainder is reshaped into the unfolding
+$C\in\mathbb{R}^{(r_{k-1}n_k)\times(n_{k+1}\cdots n_d)}$. A truncated SVD,
+$C\approx U\Sigma V^\top$, determines the rank $r_k$ by retaining the leading
+singular values. The left singular vectors in $U$ are reshaped by partitioning
+them into $n_k$ consecutive blocks of size $r_{k-1}\times r_k$, and block
+$i_k$ defines $G_k(i_k)$. The remainder $\Sigma V^\top$ is passed forward
+and reshaped for the next step $k+1$, continuing until $k=d-1$. This sequential
+construction turns the approximation of one unfolding at a time into a TT
+representation.
 
 \paragraph{Example (first TT-SVD step).}
 Let $A \in \mathbb{R}^{2 \times 3 \times 2}$.
@@ -485,13 +482,8 @@ C = \Sigma V^\top.
 \label{sec:nttd_svd}
 %==================================================
 
-\begin{remark}[Experimental status]
-This decomposition is experimental and under development on the
-\code{nnttd} branch; it is not part of the current production TT/PDE workflow.
-\end{remark}
-
 Standard TT-SVD computes core tensors by sequentially reshaping unfoldings and
-applying truncated SVD \cite{Oseledets2011TT}. Singular vectors generally
+applying truncated SVD~\cite{Oseledets2011TT}. Singular vectors generally
 contain negative elements, so standard TT-SVD does not guarantee non-negative
 cores. NTTD-SVD adapts the decomposition using non-negative factorization or
 iterative projections.
@@ -505,8 +497,7 @@ X^{(k)} \approx W^{(k)} H^{(k)}, \qquad W^{(k)} \ge 0, \quad H^{(k)} \ge 0.
 \end{equation}
 The left factor $W^{(k)}$ is reshaped into the non-negative core
 $G_k \in \mathbb{R}_{\ge 0}^{r_{k-1} \times n_k \times r_k}$. The remaining
-factor $H^{(k)}$ is passed to the next mode unfolding
-\cite{shcherbakova2019nonnegative, bhattarai2020distributed}.
+factor $H^{(k)}$ is passed to the next mode unfolding~\cite{shcherbakova2019nonnegative, bhattarai2020distributed}.
 
 \paragraph{Explanation (informal).}
 NMF keeps both factors non-negative at each decomposition step. This makes the
@@ -516,8 +507,7 @@ resulting TT cores non-negative by construction.
 Alternatively, NTTSVD uses SVD for rank truncation and then enforces
 non-negativity through iterative projections between the low-rank TT manifold
 $\mathcal{M}_{\text{TT} \le \mathbf{r}}$ and the non-negative orthant
-$\mathbb{R}_{\ge 0}^{n_1 \times \dots \times n_d}$
-\cite{sultonov2023nonnegative}:
+$\mathbb{R}_{\ge 0}^{n_1 \times \dots \times n_d}$~\cite{sultonov2023nonnegative}:
 
 \begin{algorithm}[H]
   \caption{NTTSVD via Alternating Projections}
@@ -547,8 +537,7 @@ non-negativity.
 
 Rounding (also called recompression) reduces inflated TT-ranks after operations
 (addition, etc.) while controlling the approximation error. The standard
-procedure is to orthogonalize (QR sweep) and then truncate (SVD sweep)
-\cite{Oseledets2011TT} as shown in \cref{alg:rounding}.
+procedure is to orthogonalize (QR sweep) and then truncate (SVD sweep)~\cite{Oseledets2011TT} as shown in \cref{alg:rounding}.
 
 \begin{algorithm}[ht]
   \caption{TT rounding in matrix-valued function notation}
@@ -635,12 +624,16 @@ procedure is to orthogonalize (QR sweep) and then truncate (SVD sweep)
 \end{algorithm}
 
 \begin{remark}
-  The norm needed for the truncation tolerance is available immediately after
-  the left-to-right QR sweep: its orthonormal left cores imply
-  $\|\widehat{A}\|_F=\|G_d\|_F$. Since the final core has shape
-  $r_{d-1}\times n_d\times 1$, this costs
-  $\mathcal{O}(n_d r_{d-1})$. At each right-to-left SVD, retain rank
-  $\widetilde r_{k-1}$ so the discarded singular-value tail has norm at most
+  After the left-to-right orthogonalization sweep, $\widehat{A}$ has left-
+  orthogonal TT cores $G_1,\dots,G_d$. A general property of such a TT
+  representation is
+  \[
+    \|\widehat{A}\|_F=\|G_d\|_F.
+  \]
+  Since $G_d$ has shape $r_{d-1}\times n_d\times 1$, this norm can be obtained
+  in $\mathcal{O}(n_d r_{d-1})$ operations. At each subsequent right-to-left
+  SVD truncation, retain rank $\widetilde r_{k-1}$ so that the discarded
+  tail has norm at most
   $\delta=\frac{\varepsilon}{\sqrt{d-1}}\|\widehat{A}\|_F$.
 \end{remark}
 
@@ -684,7 +677,7 @@ Basic operations can inflate TT-ranks and increase storage and computational
 cost. Rounding recompresses the train while controlling the Frobenius error.
 
 \paragraph{Note.}
-The Frobenius norm satisfies $\|A\|_F = \sqrt{\langle A,A\rangle}$, so it
+The Frobenius norm satisfies $\|A\|_F = \sqrt{\ip{A}{A}}$, so it
 reduces to an inner product computation (see \cref{sec:inner_product}).
 
 %==================================================
@@ -693,8 +686,7 @@ reduces to an inner product computation (see \cref{sec:inner_product}).
 %==================================================
 
 Standard TT rounding (Algorithm~\ref{alg:rounding}) uses an orthogonalization
-sweep via thin QR factorization followed by truncated SVD recompression
-\cite{Oseledets2011TT}. In the non-negative setting, QR sweeps can destroy
+sweep via thin QR factorization followed by truncated SVD recompression~\cite{Oseledets2011TT}. In the non-negative setting, QR sweeps can destroy
 core non-negativity because orthogonal rotations may introduce negative
 entries.
 
@@ -702,12 +694,6 @@ entries.
 Ordinary TT rounding cannot be applied unchanged when the core entries must
 remain non-negative. Recompression must reduce ranks without losing that
 constraint.
-
-\begin{remark}[Experimental status]
-NTTD rounding methods are experimental and under development on the
-\code{nnttd} branch; the standard TT rounding algorithm above applies to
-signed TT cores.
-\end{remark}
 
 \paragraph{NMF-based sweep rounding.}
 The SVD truncation step in standard rounding is replaced with NMF
@@ -726,7 +712,7 @@ changing the represented tensor or introducing negative core entries.
 Given an uncompressed or high-rank TT/NTT input tensor
 $\widetilde{\mathcal{P}}$, an optimized rounded NTTD representation $P_G$ with
 target ranks $\boldsymbol{\rho} \le \mathbf{r}$ is obtained by minimizing the
-Frobenius loss regularized with log-barrier functions \cite{tang2026density}:
+Frobenius loss regularized with log-barrier functions~\cite{tang2026density}:
 \begin{equation}
 \min_{G \ge 0} \mathcal{L}(G) = \|P_G - \widetilde{\mathcal{P}}\|_F^2 - \sum_{k=1}^d \mu_k \sum_{\text{indices}} \log\left(G_k(\dots)\right),
 \end{equation}
@@ -784,11 +770,11 @@ scale a single core:
 \]
 
 \paragraph{Subtraction and negation.}
-Negation $-A$ is obtained by negating the first core
+Negation $-A$ is obtained by negating any single non-zero core
 \[
-(-G_1), G_2, \dots, G_d,
+(-G_1), G_2, \dots, G_d
 \]
-without changing TT-ranks. Subtraction $A-B$ is formed as $A+(-B)$; its ranks
+or, equivalently, by negating any $G_k$, without changing TT-ranks. Subtraction $A-B$ is formed as $A+(-B)$; its ranks
 are the sums of the input ranks (which doubles them when the input ranks match)
 before rounding (\cref{alg:rounding}).
 
@@ -809,7 +795,7 @@ before rounding (\cref{alg:rounding}).
   The Frobenius inner product
 
   \[
-    \langle A,B \rangle
+    \ip{A}{B}
     =
     \sum_{i_1,\dots,i_d}
     A(i_1,\dots,i_d)\,
@@ -834,16 +820,16 @@ before rounding (\cref{alg:rounding}).
   Then
 
   \[
-    \langle A,B \rangle = M_d.
+    \ip{A}{B} = M_d.
   \]
 
   \begin{algorithm}[t]
     \caption{Inner product in TT format}
     \label{alg:inner_product}
     \begin{algorithmic}[1]
-        \Require Matrix-valued cores $G_1^A,\dots,G_d^A$ and $G_1^B,\dots,G_d^B$
+      \Require Matrix-valued cores $G_1^A,\dots,G_d^A$ and $G_1^B,\dots,G_d^B$
 
-      \Ensure Inner product $\langle A,B \rangle$
+      \Ensure Inner product $\ip{A}{B}$
 
       \State Set $M_0 \coloneqq [1]$ \Comment{$1 \times 1$ matrix}
 
@@ -878,7 +864,7 @@ reduces from exponential $\mathcal{O}(n^d)$ to polynomial $\mathcal{O}(dnr^3)$.
 Using the inner product (\cref{alg:inner_product}), the Frobenius norm of
 a tensor $A$ in TT format is computed without full reconstruction as
 \[
-  \|A\|_F = \sqrt{\langle A, A \rangle},
+  \|A\|_F = \sqrt{\ip{A}{A}},
 \]
 with computational complexity $\mathcal{O}(d n r^3)$.
 
@@ -1009,8 +995,8 @@ Contracting all auxiliary rank indices $\alpha_1, \dots, \alpha_{d-1}$ across th
   A(i_1, \dots, i_d) = G_1(i_1)\, G_2(i_2) \cdots G_d(i_d),
   \qquad 0\le i_k<n_k.
 \]
-This operation requires $\mathcal{O}(n^d)$ memory and operations and is therefore restricted to validation,
- visualization, and small-scale reference comparisons.
+This operation requires $\mathcal{O}(n^d)$ memory and operations and therefore should be used only for visualization
+and small-scale reference comparisons.
 
 %==================================================
 \subsection{Mode permutation (transpose)}
@@ -1086,7 +1072,7 @@ To swap dimensions $k$ and $k+1$:
 
 \paragraph{Remark.}
 
-Each adjacent swap can inflate the rank on the new bond. Without truncation
+Each adjacent swap can inflate the rank between the swapped cores. Without truncation
 or rounding between swaps, this growth can accumulate over a permutation;
 rounding (\cref{alg:rounding}) restores a compact representation.
 
@@ -1121,7 +1107,7 @@ shared indices of $A$ and $B$.
 In the special case where all modes are contracted, this reduces to
 the Frobenius inner product:
 \[
-\langle A,B\rangle =
+\ip{A}{B} =
 \sum_{i_1,\dots,i_d}
 A(i_1,\dots,i_d)\,B(i_1,\dots,i_d).
 \]
@@ -1170,9 +1156,8 @@ This avoids forming the full tensors explicitly.
 
 \paragraph{Important note.}
 
-General contractions and the permutations used to arrange their modes can increase
-intermediate TT-ranks. Apply rounding (\cref{alg:rounding}) afterward when needed;
-the contraction does not round automatically.
+General contractions and the permutations used to align modes can increase intermediate TT-ranks;
+apply rounding (\cref{alg:rounding}) afterward when needed.
 
 \paragraph{Complexity.}
 
@@ -1188,33 +1173,38 @@ If $n_k \le n$ and ranks are bounded by $r$, the cost is
 
 \paragraph{Matrix multiplication (\code{matmul} / \texttt{@}).}
 For compatible matrix-shaped TT tensors $A$ and $B$, multiplication contracts the last
-mode of $A$ with the second-to-last mode of $B$. The implementation also supports vector
-operands and batched operands following NumPy's dimension conventions. The contraction
-may increase TT-ranks; round the result when needed.
+mode of $A$ with the second-to-last mode of $B$. TT-rank inflation occurs specifically
+when $B$ is batched and $A$ is not, because the boundary mode requires a permutation before
+contraction. Otherwise, contraction along the boundary mode introduces no additional rank
+inflation; rounding may still be applied when needed.
 
 \paragraph{Boundary padding (\code{pad}).}
 Zero padding extends the physical dimension $n_k$ of the corresponding core
-$G_k \in \mathbb{R}^{r_{k-1} \times n_k \times r_k}$ along its middle axis and leaves
-the TT-ranks unchanged. For nonzero constant padding, the implementation adds a rank-one
-mask for the padded region to the zero-padded tensor, so the resulting TT-ranks may grow.
-This operation is used when embedding Dirichlet boundary values.
+$G_k \in \mathbb{R}^{r_{k-1} \times n_k \times r_k}$ along its middle axis and preserves
+the TT-ranks. Nonzero constant padding adds a rank-one boundary mask to the zero-padded
+tensor, increasing the resulting TT-ranks by at most $1$.
 
-\paragraph{Cyclic shifts and finite differences (\code{roll}, \code{diff}).}
-A circular shift along axis $k$ applies a cyclic index shift along the physical axis $i_k$
-of the single core $G_k$, preserving TT-ranks in $\mathcal{O}(r_{k-1} n_k r_k)$ operations.
-Adjacent differences along axis $k$ are formed either by subtracting shifted cores or directly
-by taking finite differences along the physical mode of $G_k$.
+\paragraph{Cyclic shifts (\code{roll}).}
+A circular shift along axis $k$ cyclically permutes the physical indices $i_k$ of core
+$G_k$, preserving TT-ranks.
 
-\paragraph{Shape manipulation and constant constructors.}
-Inserting or removing singleton dimensions (\code{expand\_dims}, \code{squeeze}) inserts or
-removes an identity core of shape $(r,1,r)$, which does not change the neighboring bond rank.
-For \code{stack}, stacking $m$ equal-shaped TT tensors along a new leading mode inserts a
-selector core of shape $(1,m,m)$ whose $i$-th matrix slice selects input $i$; the remaining
-cores are block-diagonal concatenations (with the final cores concatenated along their left
-rank). This preserves the represented stack exactly but inflates internal ranks, so round
-after stacking when appropriate. Constant-filled tensors
-(\code{zeros\_like}, \code{ones\_like}, \code{full\_like})
-are constructed directly in TT format with unit ranks $\mathbf{r} = (1, \dots, 1)$ in $\mathcal{O}(d n)$ memory.
+\paragraph{Finite differences (\code{diff}).}
+Adjacent differences along axis $k$ are formed by subtracting shifted slices or directly
+by taking differences along the physical mode of $G_k$.
+
+\paragraph{Stacking (\code{stack}).}
+Stacking $m$ equal-shaped TT tensors along a new leading mode uses a selector core of shape
+$(1,m,m)$ whose $i$-th matrix slice selects input $i$; the remaining cores are concatenated
+block-diagonally. This preserves the represented stack exactly but may inflate internal ranks,
+so rounding may be applied afterward.
+
+\paragraph{Constant constructors (\code{zeros\_like}, \code{ones\_like}, \code{full\_like}).}
+Constant-filled tensors have unit-rank cores, $\mathbf{r}=(1,\dots,1)$, and can therefore
+be represented in $\mathcal{O}(dn)$ storage.
+
+\paragraph{Singleton axis manipulation (\code{expand\_dims}, \code{squeeze}).}
+Inserting a singleton dimension adds an identity core of shape $(r,1,r)$, while removing
+one removes such a core; neither operation changes the neighboring bond ranks.
 
 %==================================================
 \subsection{Differential Operators}
@@ -1352,8 +1342,7 @@ No explicit differential operator is assembled.
 
 \paragraph{Implementation.}
 Only the $d$ diagonal derivatives $\partial F_k/\partial x_k$ are computed
-and summed. The implementation does not construct all $d^2$ entries of a
-Jacobian.
+and summed.
 
 %==================================================
 \subsubsection{Laplace operator}
@@ -1387,8 +1376,7 @@ The summation of the second-derivative TTDs may increase TT-ranks.
 Therefore, rounding should be applied after the sum.
 
 %==================================================
-\section[PDEs and Using TT Format to Solve Them]
-{\large PDEs and Using TT\\Format to Solve Them}
+\section{PDEs and Using TT Format to Solve Them}
 %==================================================
 
 \subsection{Definition of PDE}
@@ -1628,8 +1616,8 @@ We can organize PDEs by increasing structural complexity:
 
 \paragraph{Explanation (informal).}
 
-A PDE is not just ``one object''---it is composed of several building blocks:
-diffusion, transport, reaction, and forcing.
+A linear PDE decomposes naturally into distinct structural components:
+diffusion, advection, reaction, and forcing.
 
 Each of these components can vary in complexity. This naturally induces a
 \emph{hierarchy (lattice)} of PDE classes.
@@ -1666,8 +1654,8 @@ operate strictly on the boundary indices $i_k \in \{0, n_k - 1\}$ of individual 
 \paragraph{Representation-agnostic solver interface.}
 A key architectural principle of the library is complete separation between the tensor backend (\code{wren\_ttd})
 and the PDE discretization layer (\code{wren\_pde\_solver}). Solvers operate exclusively through standard
-NumPy array protocols (\code{\_\_array\_ufunc\_\_} and \code{\_\_array\_function\_\_}), \code{np.asarray(..., like=state)}
-coefficient lifting, and the \code{.round()} method. Consequently, the exact same solver implementation
+NumPy array protocols (\code{\_\_array\_ufunc\_\_} and \code{\_\_array\_function\_\_}), converting scalar or array coefficients
+to the state's array representation via \code{np.asarray(..., like=state)}, and the \code{.round()} method. Consequently, the exact same solver implementation
 executes seamlessly on both dense \code{np.ndarray} grids and compressed \code{TTD} states without importing \code{wren\_ttd}.
 
 \paragraph{Fluent problem specification (\code{SolutionBuilder}).}
@@ -1921,11 +1909,8 @@ In practice, the time step must satisfy a suitable CFL-type
 stability condition.
 
 The explicit finite-difference method approximates the time derivative
-using a Forward Euler discretization
-\cite{LeVeque2007}.
+using a Forward Euler discretization~\cite{LeVeque2007}.
 
-  \end{aligned}
-\]
 The state is then advanced via the weighted combination
 \[
   u^{n+1}
@@ -1977,9 +1962,9 @@ P\'eclet number
   \mathrm{Pe}_k = \frac{|a_k|\,\Delta x_k}{-B_{kk}} > 2,
   \qquad -B_{kk}>0
 \]
-along any spatial axis $k$ \cite{LeVeque2007,Courant1952}. The
-Courant--Isaacson--Rees (CIR) upwind scheme stabilizes convection by biasing
-first-order spatial differences against the flow direction \cite{Courant1952}.
+along any spatial axis $k$~\cite{LeVeque2007,Courant1952}. The
+CIR upwind scheme stabilizes convection by biasing
+first-order spatial differences against the flow direction~\cite{Courant1952}.
 
 \paragraph{Method.}
 For a constant advection velocity vector $\mathbf{a} = (a_1,\dots,a_d)$ and
@@ -2045,7 +2030,7 @@ numerical approximation can be compared, while step-size halving
 verifies that the implemented method exhibits the expected order of
 convergence. Together, these tests provide evidence for both the
 correctness of the implementation and the consistency of the numerical
-discretization \cite{LeVeque2007}.
+discretization~\cite{LeVeque2007}.
 
 %==================================================
 \subsection{Validation using analytical solutions}
@@ -2053,8 +2038,7 @@ discretization \cite{LeVeque2007}.
 
 The primary verification procedure compares the numerical solution
 against an analytical solution of the three-dimensional heat equation.
-The analytical solution used in the test cases is taken from Herman
-\cite{HermanPDE} and corresponds to the homogeneous heat equation
+The analytical solution used in the test cases is taken from Herman~\cite{HermanPDE} and corresponds to the homogeneous heat equation
 
 \[
 u_t
@@ -2099,28 +2083,6 @@ uniform grids of size $16^3$ ($\Delta t = 10^{-5}$) and $32^3$ ($\Delta t = 5\cd
 as well as an anisotropic non-uniform grid of size $20 \times 30 \times 50$ ($\Delta t = 2\cdot 10^{-6}$)
 to verify distinct spatial step sizes $\Delta x \neq \Delta y \neq \Delta z$.
 
-\begin{table}[ht]
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\caption{Analytical-solution validation results. Numerical values are to be
-filled from the solver tests; entries marked with a dash are not applicable.}
-\label{tab:analytical-validation}
-\begin{tabular}{|c|c|c|c|c|c|c|}
-\hline
-\shortstack{\textbf{Grid}\\\textbf{size}} &
-\shortstack{$\boldsymbol{\Delta t}$} &
-\shortstack{$\boldsymbol{E_{L_2}}$} &
-\shortstack{$\boldsymbol{E_\infty}$} &
-\shortstack{\textbf{Order}\\$\boldsymbol{p}$} &
-\shortstack{\textbf{Max rank}\\$\boldsymbol{r_{\max}}$} &
-\shortstack{\textbf{Speedup}\\$\boldsymbol{S}$} \\ \hline
-$16^3$ & $10^{-5}$ & -- & -- & -- & -- & -- \\ \hline
-$32^3$ & $5\cdot10^{-6}$ & -- & -- & -- & -- & -- \\ \hline
-$20\times30\times50$ & $2\cdot10^{-6}$ & -- & -- & -- & -- & -- \\ \hline
-\end{tabular}
-\end{table}
-
 %==================================================
 \subsection{Convergence study using step-size halving}
 %==================================================
@@ -2142,7 +2104,7 @@ Ch^p
 \]
 
 where $h$ denotes the discretization size and $C$ is independent of
-$h$ \cite{LeVeque2007}.
+$h$~\cite{LeVeque2007}.
 
 Consequently,
 
@@ -2241,33 +2203,13 @@ by $r$.
 \centering
 \caption{Systematic comparison between Full-Grid and TTD Solvers.}
 \label{tab:solver_comparison}
-\begin{tabular}{|p{3.2cm}|p{4.2cm}|p{4.2cm}|}
+\begin{tabular}{|l|c|c|}
 \hline
 \textbf{Feature / Metric} & \textbf{Full-Grid (NDArray) Solver} & \textbf{TTD Compressed Solver} \\ \hline
 Memory Complexity & $\mathcal{O}(n^d)$ & $\mathcal{O}(d n r^2)$ \\ \hline
 Time Step Complexity & $\mathcal{O}(n^d)$ & $\mathcal{O}(d n r^3)$ \\ \hline
 Curse of Dimensionality & Present & Mitigated (for moderate rank $r$) \\ \hline
 Rank Compression & N/A & Preserves ranks $r_k \le r_{\max}$ via TT Rounding \\ \hline
-\end{tabular}
-\end{table}
-
-\begin{table}[ht]
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\caption{Full-grid versus TT benchmark results. Populate this table with
-measurements from the \code{compare2} benchmark.}
-\label{tab:full-grid-tt-benchmarks}
-\begin{tabular}{|c|c|c|c|c|c|c|}
-\hline
-\shortstack{\textbf{Grid}\\\textbf{size}} &
-\shortstack{$\boldsymbol{\Delta t}$} &
-\shortstack{$\boldsymbol{E_{L_2}}$} &
-\shortstack{$\boldsymbol{E_\infty}$} &
-\shortstack{\textbf{Order}\\$\boldsymbol{p}$} &
-\shortstack{\textbf{Max rank}\\$\boldsymbol{r_{\max}}$} &
-\shortstack{\textbf{Speedup}\\$\boldsymbol{S}$} \\ \hline
--- & -- & -- & -- & -- & -- & -- \\ \hline
 \end{tabular}
 \end{table}
 
@@ -2279,8 +2221,7 @@ This document introduced the TT representation, its core operations, and the
 explicit PDE solvers implemented in the package. The central practical
 trade-off is that compression is effective when the solution and intermediate
 operations retain moderate TT-ranks; numerical accuracy and runtime should
-therefore be reported together, as structured in
-\cref{tab:analytical-validation,tab:convergence-results,tab:full-grid-tt-benchmarks}.
+therefore be reported together.
 
 \paragraph{Future directions.}
 Implicit methods such as Backward Euler and Crank--Nicolson remain future work:
@@ -2289,9 +2230,7 @@ Quantized TT (QTT) is another direction for representing very fine one-
 dimensional grids with additional mode factorization. The benchmark tables in
 \cref{sec:solver_comparison} should be populated with reproducible empirical
 results from the tests and \code{compare2}, including accuracy, maximum rank,
-and speedup. NTTD remains an experimental branch direction
-(\cref{sec:nttd_definition,sec:nttd_svd,sec:nttd_rounding}) rather than a
-current guarantee of the PDE solver.
+and speedup.
 
 The references below provide further background on TT decomposition,
 non-negative low-rank methods, and numerical time integration.
