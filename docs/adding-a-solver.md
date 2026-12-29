@@ -1,83 +1,68 @@
 # Adding a Solver Method
 
-This guide describes how to add a time-stepping method to the
-`wren_pde_solver` package. A solver is a class that advances a discretized PDE
-state; it is not the state or solution data itself.
+A solver advances a discretized PDE state in time. Use
+[`FiniteDifferences`](../packages/wren_pde_solver/src/wren_pde_solver/solvers/finite_differences.py)
+as a concrete example when adding a method.
 
-## 1. Start from the solver template
+## Implement a time step
 
-Copy
-[`solver_template.py`](../packages/wren_pde_solver/src/wren_pde_solver/solvers/solver_template.py)
-to a descriptively named module in the same `solvers/` directory, for example
-`my_method.py`. Rename `SolverTemplate` to the name of the method and keep the
-imports and type annotations consistent with the new implementation.
+Create a module in `wren_pde_solver/solvers/` and define a class that
+specializes [`Solver`](../packages/wren_pde_solver/src/wren_pde_solver/abc/solver.py)
+for the PDE types the method supports. The PDE type in the class declaration
+communicates that compatibility.
 
-The template specializes `Solver` for
-`HomogeneousVectorAdvectionMatrixDiffusionPDE`. Keep that PDE type if the
-method supports it; otherwise, specialize `Solver` for the most general PDE
-type the method can correctly handle. Solver/PDE compatibility is expressed
-through this generic type.
+Implement `_compute_time_step` with the same signature as the base class. Its
+arguments include `spacial_step: Vector` and `time_step: DType`. Return the
+state increment for one time step, not the updated state. The base solver
+handles the time loop, applies boundary conditions to each increment, and adds
+the increment to the current state.
 
-## 2. Implement one time-step increment
+For spatial derivatives, reuse the shared `gradient` and `divergence`
+operators from
+[`operators.py`](../packages/wren_pde_solver/src/wren_pde_solver/operators.py).
+The [`FiniteDifferences` implementation](../packages/wren_pde_solver/src/wren_pde_solver/solvers/finite_differences.py)
+shows how to combine these operators for advection and diffusion.
 
-Implement `_compute_time_step` with the signature and return type shown in the
-template. Its result must be the state **increment** for one time step,
-`Δu`, not the updated state `u + Δu`. The base
-[`Solver`](../packages/wren_pde_solver/src/wren_pde_solver/abc/solver.py)
-handles the time loop, applies the boundary condition to each increment, and
-adds it to the current state.
+Solver code should work with both dense NumPy arrays and tensor-train (`TTD`)
+states through the array interface. Convert PDE coefficients to the state's
+array type with `np.asarray(coefficient, like=state)`; do not import or depend
+directly on the tensor-train backend.
 
-For methods that evaluate the spatial right-hand side, factor that work into a
-helper such as `_compute_rhs`. The template shows how to form the advection
-and diffusion terms using the shared `gradient` and `divergence` operators.
-For a multi-stage method, evaluate the right-hand side at each stage and
-combine the stage derivatives into a single increment.
+Be aware that `round()` means different things for different state types. For a
+`TTD` state, `state.round()` performs in-place SVD rank compression within its
+relative error tolerance and returns `None`; do not assign its return value.
+Use `state.rounded()` when you need a rounded copy. NumPy's
+`ndarray.round()` instead rounds numerical values and returns a copy.
 
-When implementing the method:
+Match the PDE's sign convention when forming the increment. The
+`FiniteDifferences` solver documents the convention it implements in its
+method. Document any method-specific stability requirements and limitations on
+which PDEs it supports.
 
-- Use the supplied `spacial_step` and `time_step`; preserve the existing
-  parameter names and types.
-- Use the shared operators in
-  [`operators.py`](../packages/wren_pde_solver/src/wren_pde_solver/operators.py)
-  instead of implementing duplicate spatial discretizations.
-- Keep operations compatible with both dense NumPy arrays and tensor-train
-  states. Follow the template's NumPy operations, lift PDE coefficients with
-  `np.asarray(coefficient, like=state)`, and round tensor-train states before
-  solver operations as shown there. For a TTD state, `state.round()` compresses
-  the tensor-train ranks in place using SVD truncation within its relative
-  error tolerance (the default is used when no tolerance is supplied); it
-  returns `None`, so do not assign its result. Use `state.rounded()` when a
-  rounded copy is needed. This is distinct from NumPy's `ndarray.round()`,
-  which rounds numerical values and returns a copy.
-- Do not import or depend directly on the tensor-train backend. The solver
-  should work through the array interface.
-- Match the PDE's sign convention and document any method-specific stability
-  or supported-PDE limitations.
+## Add and run tests
 
-## 3. Add focused tests
+Add focused coverage for the method, such as a small hand-computable increment
+and checks of expected convergence, stability, or monotonicity properties. Add
+the solver to shared test cases when applicable. Existing shared test locations
+include [`conftest.py`](../packages/wren_pde_solver/tests/conftest.py),
+[`core_solver_test.py`](../packages/wren_pde_solver/tests/core_solver_test.py),
+[`solutions_test.py`](../packages/wren_pde_solver/tests/solutions_test.py),
+and [`solution_builder_test.py`](../packages/wren_pde_solver/tests/solution_builder_test.py).
 
-Add method-specific tests in
-[`solver_methods_test.py`](../packages/wren_pde_solver/tests/solver_methods_test.py).
-Check the increment for a small, hand-computable case, and include convergence,
-stability, or monotonicity checks when those properties are part of the
-method's expected behavior.
+From the repository root, run tests matching the solver's test stem:
 
-Also update the shared tests when applicable:
+```sh
+uv run pytest -k solver_name
+```
 
-- [`conftest.py`](../packages/wren_pde_solver/tests/conftest.py): include the
-  solver in the shared fixture so it runs through common solver tests.
-- [`core_solver_test.py`](../packages/wren_pde_solver/tests/core_solver_test.py):
-  check the public solver interface.
-- [`solutions_test.py`](../packages/wren_pde_solver/tests/solutions_test.py):
-  compare against an analytical solution or a trusted reference when
-  appropriate.
-- [`solution_builder_test.py`](../packages/wren_pde_solver/tests/solution_builder_test.py):
-  cover builder integration if the method is included in its shared solver
-  cases.
+Replace `solver_name` with a keyword present in the relevant test names. Then
+run the project's lint and type-check commands (`just lint` and
+`just typecheck`).
 
-## 4. Import and use the solver
+## Use the solver
 
-Import the class from its module in the application or test that uses it:
+Import the class from its module and pass the discretization and time-step
+parameters to it:
 
 ```python
 from wren_pde_solver.solvers.my_method import MyMethod
@@ -93,21 +78,5 @@ solution = solver(
 )
 ```
 
-The base class records concrete solver subclasses when their modules are
-imported, so importing the solver module makes the class available to the
-solver registry. No central registry edit is needed.
-
-## 5. Run the relevant checks
-
-From the repository root, run the focused solver tests:
-
-```sh
-uv run pytest \
-  packages/wren_pde_solver/tests/solver_methods_test.py \
-  packages/wren_pde_solver/tests/core_solver_test.py \
-  packages/wren_pde_solver/tests/solutions_test.py \
-  packages/wren_pde_solver/tests/solution_builder_test.py
-```
-
-Then run the project's lint and type-check commands (`just lint` and
-`just typecheck`) before considering the method complete.
+Concrete solver subclasses are registered when their modules are imported, so
+no central registry edit is needed.
