@@ -9,7 +9,9 @@ from wren_pde_solver.abc.pde import PDE
 from wren_pde_solver.boundary import ConstantDirichletBoundaryCondition
 from wren_pde_solver.pde import HomogeneousNoAdvectionScalarDiffusionPDE
 from wren_pde_solver.pde_types import DType, NDArray, Scalar, Vector
+from wren_pde_solver.solvers.cir import CIR
 from wren_pde_solver.solvers.finite_differences import FiniteDifferences
+from wren_pde_solver.solvers.runge_kutta import RungeKutta4
 
 DEFAULT_K = DType(1.0)
 DEFAULT_ATOL = 1e-3
@@ -135,10 +137,9 @@ PDE_TEST_CASES = [
 
 def _advance_case(
     case: PDETestCase[HomogeneousNoAdvectionScalarDiffusionPDE],
+    solver: FiniteDifferences | CIR | RungeKutta4,
 ) -> NDArray:
-    """Run finite differences through the public solver interface."""
-    solver = FiniteDifferences()
-
+    """Run a solver through its public interface."""
     return solver(
         pde=case.pde,
         initial_condition=case.initial_condition,
@@ -159,11 +160,24 @@ def get_case_name[T: PDE](case: PDETestCase[T]) -> str:
 
 
 @pytest.mark.parametrize("case", PDE_TEST_CASES, ids=get_case_name)
-def test_finite_differences_heat_3d(
+def test_solvers_heat_3d(
     case: PDETestCase[HomogeneousNoAdvectionScalarDiffusionPDE],
+    solver: FiniteDifferences | CIR | RungeKutta4,
 ) -> None:
-    """Test finite differences against a known 3D heat equation solution."""
-    actual = _advance_case(case)
+    """Test each solver against a known 3D heat equation solution."""
+    actual = _advance_case(case, solver)
     expected = case.expected_solution(case.steps * case.delta_time)
 
     np.testing.assert_allclose(actual, expected, atol=case.atol, rtol=case.rtol)
+
+
+def test_solvers_agree_on_same_heat_equation_solution() -> None:
+    """Compare solver outputs for the same PDE, initial state, and time interval."""
+    case = PDE_TEST_CASES[0]
+    solvers = [FiniteDifferences(), CIR(), RungeKutta4()]
+    solutions = [_advance_case(case, solver) for solver in solvers]
+
+    for solution in solutions[1:]:
+        np.testing.assert_allclose(
+            solution, solutions[0], atol=DEFAULT_ATOL, rtol=DEFAULT_RTOL
+        )

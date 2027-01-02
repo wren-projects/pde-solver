@@ -1,6 +1,11 @@
+from typing import cast
+
 import numpy as np
 import pytest
 from wren_common.tests import TEST_SEED
+from wren_pde_solver.solvers.cir import CIR
+from wren_pde_solver.solvers.finite_differences import FiniteDifferences
+from wren_pde_solver.solvers.runge_kutta import RungeKutta4
 
 
 @pytest.fixture
@@ -16,4 +21,18 @@ def seeded_default_rng(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(np.random, "default_rng", seeded_rng)
 
 
-__all__ = ["seeded_default_rng"]
+@pytest.fixture(
+    params=[FiniteDifferences, CIR, RungeKutta4],
+    ids=["finite-differences", "cir", "runge-kutta-4"],
+)
+def solver(
+    request: pytest.FixtureRequest,
+) -> FiniteDifferences | CIR | RungeKutta4:
+    """Provide each solver for shared public-interface tests."""
+    solver_type = cast(
+        type[FiniteDifferences] | type[CIR] | type[RungeKutta4], request.param
+    )
+    return solver_type()
+
+
+__all__ = ["seeded_default_rng", "solver"]
