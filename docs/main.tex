@@ -784,6 +784,10 @@ scale a single core:
   (cA)\ \text{can be represented by cores}\ (c\,G^{(1)}),G^{(2)},\dots,G^{(d)}.
 \]
 
+\paragraph{Subtraction and negation.}
+Negation $-A$ is obtained by negating the first core $(-G^{(1)}), G^{(2)}, \dots, G^{(d)}$ 
+without changing TT-ranks. Subtraction $A - B$ is computed directly as $A + (-B)$, 
+doubling the intermediate ranks before rounding (\cref{alg:rounding}).
 % TODO: Norm computation via contractions; mention orthogonalization.
 
 \subsection{Inner products}
@@ -867,6 +871,42 @@ complexity.
 
 If $n_k \le n$ and all TT-ranks are bounded by $r$, the computational complexity
 reduces from exponential $\mathcal{O}(n^d)$ to polynomial $\mathcal{O}(dnr^3)$.
+
+\paragraph{Frobenius norm.}
+Using the inner product (\cref{alg:inner_product}), the Frobenius norm of 
+a tensor $A$ in TT format is computed without full reconstruction as
+\[
+  \|A\|_F = \sqrt{\langle A, A \rangle},
+\]
+with computational complexity $\mathcal{O}(d n r^3)$.
+
+%--------------------------------------------------
+\subsection{Hadamard (elementwise) product}
+\label{sec:tt_hadamard}
+%--------------------------------------------------
+
+\begin{definition}[Hadamard product in TT format]
+Let $A$ and $B$ be two $d$-dimensional tensors of identical 
+shape $n_1 \times \dots \times n_d$ in TT format with cores 
+$G_A^{(k)} \in \mathbb{R}^{r_{k-1}^A \times n_k \times r_k^A}$ 
+and $G_B^{(k)} \in \mathbb{R}^{r_{k-1}^B \times n_k \times r_k^B}$. 
+Their elementwise (Hadamard) product $C = A \odot B$, defined 
+by $C(i_1,\dots,i_d) = A(i_1,\dots,i_d)\,B(i_1,\dots,i_d)$, 
+admits an exact TT representation with cores
+\[
+  G_C^{(k)}(i_k) = G_A^{(k)}(i_k) \otimes G_B^{(k)}(i_k)
+  \in \mathbb{R}^{(r_{k-1}^A r_{k-1}^B) \times (r_k^A r_k^B)}
+  \qquad (k = 1, \dots, d),
+\]
+where $\otimes$ denotes the matrix Kronecker product.
+\end{definition}
+
+\paragraph{Explanation (informal).}
+Multiplying two TT tensors elementwise multiplies their TT-ranks 
+($r_k^C = r_k^A r_k^B$). This operation is essential when discretizing PDEs 
+with spatially varying coefficients (e.g., multiplying a variable velocity or 
+diffusion field by the solution tensor $u$). Because ranks grow multiplicatively, 
+TT rounding (\cref{alg:rounding}) is applied immediately afterward.
 
 \subsection{Flipping an axis}
 
@@ -952,6 +992,22 @@ If TT-ranks are bounded by $r$, the cost is
 \[
 \mathcal{O}(d r^2).
 \]
+
+\paragraph{Slicing and slice assignment.}
+Extracting a subtensor along selected modes (slicing) is performed by restricting the physical 
+index $i_k$ of the corresponding core $G^{(k)}$ to the requested index set, preserving the TT 
+structure and ranks. Conversely, modifying boundary slices (e.g., enforcing homogeneous boundary 
+conditions on updates $\Delta u$) is performed directly on the boundary slices $i_k \in \{0, n_k - 1\}$ of the respective
+ cores without reconstructing the full array.
+
+\paragraph{Full tensor reconstruction (\code{TT-Evaluate} / \code{asarray}).}
+Contracting all auxiliary rank indices $\alpha_1, \dots, \alpha_{d-1}$ across the core chain reconstructs the dense
+ array $A \in \mathbb{R}^{n_1 \times \dots \times n_d}$:
+\[
+  A(i_1, \dots, i_d) = G^{(1)}(i_1)\, G^{(2)}(i_2) \cdots G^{(d)}(i_d).
+\]
+This operation requires $\mathcal{O}(n^d)$ memory and operations and is therefore restricted to validation,
+ visualization, and small-scale reference comparisons.
 
 %==================================================
 \subsection{Mode permutation (transpose)}
@@ -1039,6 +1095,13 @@ A single adjacent swap has complexity
 
 A general permutation requires $\mathcal{O}(d^2)$ such swaps.
 
+\paragraph{Special axis operations and matrix transpose.}
+Swapping two adjacent or arbitrary axes (\code{swapaxes}, \code{moveaxis}) 
+reduces to a sequence of adjacent core swaps described above. For $2$-dimensional 
+TT tensors ($d = 2$), the matrix transpose $A^\top$ (\code{matrix\_transpose} / \code{.T}) 
+requires no SVD swaps: it is obtained in $\mathcal{O}(1)$ time by reversing the core
+ order and transposing the rank indices of both cores, $(G^{(1)})^\top$ and $(G^{(2)})^\top$.
+
 %==================================================
 \subsection{Tensor contraction (tensordot)}
 %==================================================
@@ -1111,6 +1174,36 @@ If $n_k \le n$ and ranks are bounded by $r$, the cost is
 \[
 \mathcal{O}(d n r^3).
 \]
+
+%--------------------------------------------------
+\subsection{Matrix multiplication, padding, shifts, and construction}
+\label{sec:tt_auxiliary_ops}
+%--------------------------------------------------
+
+\paragraph{Matrix multiplication (\code{matmul} / \code{@}).}
+For compatible TT tensors $A$ and $B$, batched matrix multiplication contracts the last 
+mode of $A$ with the second-to-last mode of $B$ while preserving leading batch axes, 
+implemented via core permutation followed by TT contraction (\cref{sec:tt_inner_products}) 
+and rounding.
+
+\paragraph{Boundary padding (\code{pad}).}
+Extending a tensor along selected axes with constant boundary layers is performed locally 
+by padding the physical dimension $n_k$ of the corresponding core 
+$G^{(k)} \in \mathbb{R}^{r_{k-1} \times n_k \times r_k}$ along its middle axis.
+ This leaves all TT-ranks unchanged and is used directly when embedding Dirichlet boundary values.
+
+\paragraph{Cyclic shifts and finite differences (\code{roll}, \code{diff}).}
+A circular shift along axis $k$ applies a cyclic index shift along the physical axis $i_k$ 
+of the single core $G^{(k)}$, preserving TT-ranks in $\mathcal{O}(r_{k-1} n_k r_k)$ operations. 
+Adjacent differences along axis $k$ are formed either by subtracting shifted cores or directly 
+by taking finite differences along the physical mode of $G^{(k)}$.
+
+\paragraph{Shape manipulation and constant constructors.}
+Inserting or removing singleton dimensions (\code{expand\_dims}, \code{squeeze}) inserts or 
+removes an identity core of shape $(r_k, 1, r_k)$, while \code{stack} combines a list of 
+TT tensors (such as partial derivatives forming a gradient vector field) into a higher-order 
+TT tensor. Constant-filled tensors (\code{zeros\_like}, \code{ones\_like}, \code{full\_like}) 
+are constructed directly in TT format with unit ranks $\mathbf{r} = (1, \dots, 1)$ in $\mathcal{O}(d n)$ memory.
 
 %==================================================
 \subsection{Differential Operators}
@@ -1520,6 +1613,49 @@ diffusion, transport, reaction, and forcing.
 Each of these components can vary in complexity. This naturally induces a
 \emph{hierarchy (lattice)} of PDE classes.
 
+\paragraph{24-class specialization hierarchy.}
+In \code{wren\_pde\_solver}, this lattice is realized as a complete 24-class 
+hierarchy generated automatically (\code{just generate-pdes}) across 
+three orthogonal structural axes:
+\begin{itemize}
+  \item \textbf{Homogeneity:} Homogeneous ($f \equiv 0$) versus inhomogeneous 
+  ($f \neq 0$, scalar or tensor-valued forcing).
+  \item \textbf{Advection parameterization:} Scalar advection $a$, vector advection 
+  $\mathbf{a} \in \mathbb{R}^d$, or spatially varying tensor advection fields.
+  \item \textbf{Diffusion parameterization:} Scalar isotropic diffusion $b$, 
+  diagonal/anisotropic vector diffusion, or full diffusion tensor 
+  $\mathbf{B} \in \mathbb{R}^{d \times d}$.
+\end{itemize}
+By typing each solver against the most general PDE interface it supports 
+(e.g., \code{HomogeneousVectorAdvectionMatrixDiffusionPDE}), specialized constant-coefficient or isotropic 
+problems inherit solver compatibility automatically without code duplication.
+
+%--------------------------------------------------
+\subsection{Boundary conditions and solver-agnostic representation}
+\label{sec:pde_boundary_conditions}
+%--------------------------------------------------
+
+\paragraph{Dirichlet boundary conditions.}
+To solve initial-boundary value problems on hyperrectangular grids $\Omega = \prod_{k=1}^{d} [a_k, b_k]$, 
+boundary conditions are decoupled from the spatial differential operators. For Dirichlet boundary conditions 
+$u|_{\partial\Omega} = g$, the solver evolves interior degrees of freedom and enforces boundary 
+constraints at each time step by zeroing boundary slices of the state increment $\Delta u$ (or padding interior 
+states with boundary layers via \code{np.pad}). When $u$ is stored in TTD format, slice assignment and padding 
+operate strictly on the boundary indices $i_k \in \{0, n_k - 1\}$ of individual TT cores, preserving low-rank structure.
+
+\paragraph{Representation-agnostic solver interface.}
+A key architectural principle of the library is complete separation between the tensor backend (\code{wren\_ttd}) 
+and the PDE discretization layer (\code{wren\_pde\_solver}). Solvers operate exclusively through standard 
+NumPy array protocols (\code{\_\_array\_ufunc\_\_} and \code{\_\_array\_function\_\_}), \code{np.asarray(..., like=state)} 
+coefficient lifting, and the \code{.round()} method. Consequently, the exact same solver implementation 
+executes seamlessly on both dense \code{np.ndarray} grids and compressed \code{TTD} states without importing \code{wren\_ttd}.
+
+\paragraph{Fluent problem specification (\code{SolutionBuilder}).}
+Simulation instances are assembled via an immutable builder pattern (\code{EMPTY\_SOLUTION\_BUILDER}), binding the PDE 
+definition, initial state $u^0$, spatial grid spacing $\Delta \mathbf{x}$, time step $\Delta t$, number of steps $N_{\mathrm{steps}}$, 
+and boundary conditions to a chosen time-stepping solver.
+
+
 %==================================================
 \section{Implicit Methods for Solving PDE}
 %==================================================
@@ -1577,7 +1713,11 @@ Disadvantages:
   \item Computationally more expensive per step
 \end{itemize}
 
-\subsection{Method A}
+\subsection{Planned Implicit Schemes}
+
+Implicit time-stepping schemes in TT format (such as Backward Euler and Crank--Nicolson) 
+require solving linear systems in tensor-train representation using iterative solvers 
+(e.g., TT-GMRES or AMEn) and are left for future integration into the solver framework.
 
 %==================================================
 \section{Explicit Methods for Solving PDE}
@@ -1819,6 +1959,130 @@ The explicit finite-difference method approximates the time derivative
 using a Forward Euler discretization
 \cite{LeVeque2007}.
 
+%--------------------------------------------------
+\subsection{Classical fourth-order Runge--Kutta method (RK4)}
+\label{sec:rk4_method}
+%--------------------------------------------------
+
+\paragraph{Applicable PDEs.}
+Like the explicit finite-difference method, the fourth-order Runge--Kutta
+(RK4) solver applies to homogeneous advection--diffusion equations of the form
+\[
+  u_t = \mathcal{L}(u)
+  = -\left(
+    \nabla\cdot(\mathbf{a}\,u)
+    + \nabla\cdot(\mathbf{B}\,\nabla u)
+  \right),
+\]
+using the same spatial discretization operators (\cref{sec:differential_operators})
+while replacing first-order Forward Euler time-stepping with a fourth-order
+multi-stage integrator \cite{Butcher2016,Hairer1993}.
+
+\paragraph{Method.}
+Given the current state $u^n$ and time step $\Delta t$, four intermediate
+stage slopes are evaluated:
+\[
+  \begin{aligned}
+    k_1 &= \mathcal{L}(u^n), \\
+    k_2 &= \mathcal{L}\!\left(u^n + \tfrac{1}{2}\Delta t\, k_1\right), \\
+    k_3 &= \mathcal{L}\!\left(u^n + \tfrac{1}{2}\Delta t\, k_2\right), \\
+    k_4 &= \mathcal{L}\!\left(u^n + \Delta t\, k_3\right).
+  \end{aligned}
+\]
+The state is then advanced via the weighted combination
+\[
+  u^{n+1}
+  =
+  u^n + \frac{\Delta t}{6}\left(k_1 + 2k_2 + 2k_3 + k_4\right).
+\]
+
+\paragraph{Explanation (informal).}
+Instead of taking a single slope at the beginning of the time step as in
+Forward Euler, RK4 samples the right-hand side four times across the interval
+$[t_n, t_n + \Delta t]$ and combines them so that local truncation errors up to
+$\mathcal{O}(\Delta t^4)$ cancel out. This allows larger time steps for a given
+temporal accuracy target, at the cost of four operator evaluations per step.
+
+\paragraph{TTD rank management.}
+When $u^n$ is stored in TTD format, each intermediate stage addition
+$u^n + c\,\Delta t\,k_j$ and the final linear combination of stages increase
+TT-ranks. Consequently, TT rounding (\cref{alg:rounding}) is applied to each
+intermediate state and to the assembled increment so that ranks remain bounded
+throughout the time step.
+
+\begin{algorithm}[ht]
+  \caption{Explicit fourth-order Runge--Kutta (RK4) time step}
+  \label{alg:rk4_step}
+  \begin{algorithmic}[1]
+    \Require State $u^n$, spatial operator $\mathcal{L}$, time step $\Delta t$
+    \Ensure Updated state $u^{n+1}$
+
+    \State $k_1 \gets \mathcal{L}(u^n)$
+    \State $k_2 \gets \mathcal{L}\!\left(u^n + \tfrac{1}{2}\Delta t\, k_1\right)$
+    \State $k_3 \gets \mathcal{L}\!\left(u^n + \tfrac{1}{2}\Delta t\, k_2\right)$
+    \State $k_4 \gets \mathcal{L}\!\left(u^n + \Delta t\, k_3\right)$
+    \State $\Delta u \gets \dfrac{\Delta t}{6}\left(k_1 + 2k_2 + 2k_3 + k_4\right)$
+    \State $u^{n+1} \gets u^n + \Delta u$
+  \end{algorithmic}
+\end{algorithm}
+
+%--------------------------------------------------
+\subsection{Courant--Isaacson--Rees (CIR / Upwind) method}
+\label{sec:cir_method}
+%--------------------------------------------------
+
+\paragraph{Motivation.}
+Central finite differences used for the convective term
+$\nabla\cdot(\mathbf{a}\,u)$ are non-dissipative and produce spurious
+oscillations when advection dominates over diffusion, i.e., when the mesh
+P\'eclet number
+\[
+  \mathrm{Pe}_k = \frac{|a_k|\,\Delta x_k}{B_{kk}} > 2
+\]
+along any spatial axis $k$ \cite{LeVeque2007,Courant1952}. The
+Courant--Isaacson--Rees (CIR) upwind scheme stabilizes convection by biasing
+first-order spatial differences against the flow direction \cite{Courant1952}.
+
+\paragraph{Method.}
+For a constant advection velocity vector $\mathbf{a} = (a_1,\dots,a_d)$ and
+spatial grid spacings $\Delta x_1,\dots,\Delta x_d$, the convective term
+$\alpha = \nabla\cdot(\mathbf{a}\,u)$ is approximated axis-by-axis as
+\[
+  \alpha
+  =
+  \sum_{k=1}^{d} a_k \, D_k^{\mathrm{upwind}} u,
+\]
+where the one-sided difference operator along axis $k$ is selected according to
+the sign of $a_k$:
+\[
+  (D_k^{\mathrm{upwind}} u)_{i_1,\dots,i_k,\dots,i_d}
+  =
+  \begin{cases}
+    \dfrac{u_{i_1,\dots,i_k,\dots,i_d} - u_{i_1,\dots,i_k-1,\dots,i_d}}{\Delta x_k}, & \text{if } a_k > 0, \\[1.2ex]
+    \dfrac{u_{i_1,\dots,i_k+1,\dots,i_d} - u_{i_1,\dots,i_k,\dots,i_d}}{\Delta x_k}, & \text{if } a_k < 0, \\[1.2ex]
+    0, & \text{if } a_k = 0.
+  \end{cases}
+\]
+The diffusive contribution $\beta = \nabla\cdot(\mathbf{B}\,\nabla u)$ is
+discretized using the standard TTD gradient and divergence operators
+(\cref{sec:differential_operators}), and the solution is updated explicitly via
+Forward Euler:
+\[
+  u^{n+1} = u^n - \Delta t\,(\alpha + \beta).
+\]
+
+\paragraph{Explanation (informal).}
+Information in an advection-dominated flow travels along characteristic curves
+in the direction of the velocity $\mathbf{a}$. By looking ``upwind'' (backward
+when $a_k > 0$, forward when $a_k < 0$), the CIR scheme uses grid points from
+which the flow originates, preventing non-physical oscillations at the cost of
+reducing spatial accuracy of the convective term from second order to first
+order.
+
+\paragraph{Implementation note.}
+In TTD format, each shifted tensor $u_{i_k \pm 1}$ is obtained via an axis
+shift (\code{np.roll}) on the $k$-th TT core alone, without altering TT-ranks
+or reconstructing the full array.
 
 %==================================================
 \section{Validation}
@@ -1880,6 +2144,13 @@ time and compared with the corresponding analytical solution. The
 difference between the two solutions provides a direct measure of the
 accuracy of the implemented numerical method.
 
+In the automated test suite, all three explicit solvers (\code{FiniteDifferences}, 
+\code{RungeKutta4}, and \code{CIR}) are benchmarked on the fundamental mode 
+$(l,m,n) = (1,1,1)$ with diffusivity $\alpha = 1.0$ (represented as $\mathbf{B} = -I$) across 
+uniform grids of size $16^3$ ($\Delta t = 10^{-5}$) and $32^3$ ($\Delta t = 5\cdot 10^{-6}$), 
+as well as an anisotropic non-uniform grid of size $20 \times 30 \times 50$ ($\Delta t = 2\cdot 10^{-6}$) 
+to verify distinct spatial step sizes $\Delta x \neq \Delta y \neq \Delta z$.
+
 %==================================================
 \subsection{Convergence study using step-size halving}
 %==================================================
@@ -1928,6 +2199,13 @@ Agreement between the observed and theoretical convergence orders
 provides additional verification that the numerical implementation is
 consistent with the underlying finite-difference discretization.
 
+In particular, halving the temporal step size $\Delta t \to \Delta t / 2$ on a
+sufficiently fine spatial grid verifies the expected convergence rates in time:
+first-order convergence ($p \approx 1$) for Forward Euler
+(\code{FiniteDifferences} and \code{CIR}) and fourth-order convergence
+($p \approx 4$) for \code{RungeKutta4}. Furthermore, for advection-dominated
+regimes ($\mathrm{Pe}_k > 2$), \code{CIR} suppresses the grid-scale
+oscillations observed with central differences in \code{FiniteDifferences}.
 %==================================================
 \subsection{Comparison of Full-Grid and TTD Solvers}
 \label{sec:solver_comparison}
